@@ -20,6 +20,8 @@ jobs:
     container:
       image: barichello/godot-ci:4.5.2
     timeout-minutes: 30
+    env:
+      HAS_RELEASE_KEYSTORE: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 != '' }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -52,7 +54,7 @@ jobs:
           test -s build/android/GI-Frontline-arm64-debug.apk
 
       - name: Export signed release APKs when signing secrets exist
-        if: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 != '' }}
+        if: env.HAS_RELEASE_KEYSTORE == 'true'
         env:
           RELEASE_KEYSTORE_B64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
           GODOT_ANDROID_KEYSTORE_RELEASE_USER: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}

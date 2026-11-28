@@ -9,6 +9,9 @@ signal production_changed(building)
 @export var max_health := 1200.0
 @export var power_delta := 0
 @export var footprint_radius := 4.0
+@export var weapon_damage := 0.0
+@export var attack_range := 0.0
+@export var reload_time := 1.0
 
 var health := 1200.0
 var selected := false
@@ -16,6 +19,9 @@ var construction_progress := 1.0
 var construction_duration := 0.0
 var production_queue: Array[Dictionary] = []
 var is_dead := false
+var reload_remaining := 0.0
+var scan_remaining := 0.0
+var current_target: Node3D
 
 @onready var mesh: MeshInstance3D = $Mesh
 @onready var selection_base: MeshInstance3D = $SelectionBase
@@ -59,6 +65,9 @@ func configure(type_name: String) -> void:
 			power_delta = -15
 			footprint_radius = 2.5
 			scale = Vector3(0.65, 1.6, 0.65)
+			weapon_damage = 30.0
+			attack_range = 16.0
+			reload_time = 1.1
 	health = max_health
 
 func _process(delta: float) -> void:
@@ -69,6 +78,8 @@ func _process(delta: float) -> void:
 		mesh.scale.y = maxf(0.08, construction_progress)
 		_update_label()
 		return
+	if weapon_damage > 0.0:
+		_update_defense(delta)
 	if production_queue.is_empty():
 		return
 	production_queue[0]["remaining"] = float(production_queue[0]["remaining"]) - delta
@@ -79,6 +90,32 @@ func _process(delta: float) -> void:
 			battlefield.spawn_unit(team, str(item["unit_type"]), spawn_point.global_position)
 		production_changed.emit(self)
 		_update_label()
+
+func _update_defense(delta: float) -> void:
+	reload_remaining = maxf(0.0, reload_remaining - delta)
+	scan_remaining = maxf(0.0, scan_remaining - delta)
+	var battlefield := get_tree().get_first_node_in_group("battlefield")
+	if not is_instance_valid(battlefield):
+		return
+	var power_ok: bool = battlefield.get_power(team) >= 0
+	if not power_ok:
+		return
+	if is_instance_valid(current_target) and not current_target.is_dead and global_position.distance_to(current_target.global_position) <= attack_range:
+		if reload_remaining <= 0.0:
+			current_target.take_damage(weapon_damage, self)
+			reload_remaining = reload_time
+		return
+	current_target = null
+	if scan_remaining > 0.0:
+		return
+	scan_remaining = 0.5
+	var enemy_team := 1 if team == 0 else 0
+	var best_distance := attack_range * attack_range
+	for unit in battlefield.get_units(enemy_team, false):
+		var distance := global_position.distance_squared_to(unit.global_position)
+		if distance <= best_distance:
+			best_distance = distance
+			current_target = unit
 
 func begin_construction(duration: float) -> void:
 	construction_duration = duration

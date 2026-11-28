@@ -25,6 +25,13 @@ func _ready() -> void:
 	effects_slider.value = GameState.effects_volume
 	$Margin/Layout/MainPanel/Skirmish.grab_focus()
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if main_panel.visible:
+			get_tree().quit()
+		else:
+			_show_main()
+
 func _on_skirmish_pressed() -> void:
 	_show_only(skirmish_panel)
 
@@ -47,14 +54,13 @@ func _on_technology_pressed() -> void:
 	_show_info("TECHNOLOGY TREE", "Technology upgrades are not implemented in this vertical slice. Economy, power shortages and production queues are functional.")
 
 func _on_profile_pressed() -> void:
-	var profile := GameState.get_profile_summary()
-	_show_info("PROFILE", profile)
+	_show_info("PROFILE", GameState.get_profile_summary())
 
 func _on_replays_pressed() -> void:
 	_show_info("REPLAYS", "Deterministic command recording is planned after save/load. Match results are stored locally now.")
 
 func _on_credits_pressed() -> void:
-	_show_info("CREDITS", "G.I FRONTLINE: GLOBAL DOMINION\nG.I · Powered by I KO KO\n\nOriginal code and placeholder procedural geometry. No proprietary Command & Conquer assets are included.")
+	_show_info("CREDITS", "G.I FRONTLINE: GLOBAL DOMINION\nG.I - Powered by I KO KO\n\nOriginal code and placeholder procedural geometry. No proprietary Command & Conquer assets are included.")
 
 func _on_settings_pressed() -> void:
 	_show_only(settings_panel)

@@ -37,6 +37,10 @@ corner_radius_top_left = 7
 corner_radius_top_right = 7
 corner_radius_bottom_right = 7
 corner_radius_bottom_left = 7
+content_margin_left = 12.0
+content_margin_top = 6.0
+content_margin_right = 12.0
+content_margin_bottom = 6.0
 
 [sub_resource type="StyleBoxFlat" id="result_panel"]
 bg_color = Color(0.01, 0.025, 0.03, 0.98)
@@ -49,6 +53,10 @@ corner_radius_top_left = 12
 corner_radius_top_right = 12
 corner_radius_bottom_right = 12
 corner_radius_bottom_left = 12
+content_margin_left = 24.0
+content_margin_top = 24.0
+content_margin_right = 24.0
+content_margin_bottom = 24.0
 
 [node name="Battlefield" type="Node3D"]
 script = ExtResource("1")
@@ -57,7 +65,7 @@ script = ExtResource("1")
 environment = SubResource("environment")
 
 [node name="Sun" type="DirectionalLight3D" parent="."]
-rotation_degrees = Vector3(-55, -28, 0)
+transform = Transform3D(0.882948, -0.269346, 0.384478, 0, 0.819152, 0.573576, -0.469372, -0.506443, 0.723271, 0, 30, 0)
 light_color = Color(1, 0.9, 0.72, 1)
 light_energy = 1.15
 shadow_enabled = false
@@ -78,8 +86,7 @@ shape = SubResource("terrain_shape")
 script = ExtResource("2")
 
 [node name="CameraRig" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -48, 0, -46)
-rotation_degrees = Vector3(0, 45, 0)
+transform = Transform3D(0.707107, 0, 0.707107, 0, 1, 0, -0.707107, 0, 0.707107, -48, 0, -46)
 script = ExtResource("3")
 
 [node name="Camera3D" type="Camera3D" parent="CameraRig"]
@@ -98,37 +105,37 @@ script = ExtResource("4")
 offset_left = 12.0
 offset_top = 10.0
 offset_right = 1268.0
-offset_bottom = 60.0
+offset_bottom = 62.0
 theme_override_styles/panel = SubResource("hud_panel")
 
 [node name="HBox" type="HBoxContainer" parent="HUD/TopBar"]
 layout_mode = 2
 theme_override_constants/separation = 24
 
-[node name="Credits" type="Label" parent="HUD/TopBar"]
+[node name="Credits" type="Label" parent="HUD/TopBar/HBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "CREDITS 3000"
 
-[node name="Power" type="Label" parent="HUD/TopBar"]
+[node name="Power" type="Label" parent="HUD/TopBar/HBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "POWER +80"
 
-[node name="Objective" type="Label" parent="HUD/TopBar"]
+[node name="Objective" type="Label" parent="HUD/TopBar/HBox"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 18
 text = "OBJECTIVE"
 horizontal_alignment = 1
 
-[node name="Timer" type="Label" parent="HUD/TopBar"]
+[node name="Timer" type="Label" parent="HUD/TopBar/HBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "00:00"
 
-[node name="Pause" type="Button" parent="HUD/TopBar"]
-custom_minimum_size = Vector2(82, 42)
+[node name="Pause" type="Button" parent="HUD/TopBar/HBox"]
+custom_minimum_size = Vector2(82, 40)
 layout_mode = 2
 text = "PAUSE"
 
@@ -149,7 +156,7 @@ offset_bottom = 348.0
 [node name="RotateLeft" type="Button" parent="HUD/CameraButtons"]
 custom_minimum_size = Vector2(70, 48)
 layout_mode = 2
-text = "↶"
+text = "<"
 
 [node name="SelectAll" type="Button" parent="HUD/CameraButtons"]
 custom_minimum_size = Vector2(80, 48)
@@ -159,10 +166,10 @@ text = "ALL"
 [node name="RotateRight" type="Button" parent="HUD/CameraButtons"]
 custom_minimum_size = Vector2(70, 48)
 layout_mode = 2
-text = "↷"
+text = ">"
 
 [node name="CommandPanel" type="PanelContainer" parent="HUD"]
-offset_left = 830.0
+offset_left = 870.0
 offset_top = 72.0
 offset_right = 1268.0
 offset_bottom = 708.0
@@ -172,39 +179,40 @@ theme_override_styles/panel = SubResource("hud_panel")
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="SelectionInfo" type="Label" parent="HUD/CommandPanel"]
-custom_minimum_size = Vector2(390, 95)
+[node name="SelectionInfo" type="Label" parent="HUD/CommandPanel/VBox"]
+custom_minimum_size = Vector2(360, 95)
 layout_mode = 2
 autowrap_mode = 2
 text = "Select a unit"
 vertical_alignment = 1
 
-[node name="ProductionTitle" type="Label" parent="HUD/CommandPanel"]
+[node name="ProductionTitle" type="Label" parent="HUD/CommandPanel/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.84, 0.72, 0.38, 1)
 text = "COMMAND / PRODUCTION"
 
-[node name="Production" type="VBoxContainer" parent="HUD/CommandPanel"]
+[node name="Production" type="VBoxContainer" parent="HUD/CommandPanel/VBox"]
 layout_mode = 2
 
-[node name="BuildTitle" type="Label" parent="HUD/CommandPanel"]
+[node name="BuildTitle" type="Label" parent="HUD/CommandPanel/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.84, 0.72, 0.38, 1)
 text = "CONSTRUCTION"
 
-[node name="Build" type="VBoxContainer" parent="HUD/CommandPanel"]
+[node name="Build" type="VBoxContainer" parent="HUD/CommandPanel/VBox"]
 layout_mode = 2
 
 [node name="Notification" type="Label" parent="HUD"]
-offset_left = 270.0
+offset_left = 250.0
 offset_top = 76.0
-offset_right = 810.0
+offset_right = 850.0
 offset_bottom = 132.0
 theme_override_colors/font_color = Color(1, 0.91, 0.62, 1)
 theme_override_font_sizes/font_size = 19
 text = "Notification"
 horizontal_alignment = 1
 autowrap_mode = 2
+mouse_filter = 2
 
 [node name="SelectionBox" type="Control" parent="HUD"]
 layout_mode = 3
@@ -240,6 +248,7 @@ layout_mode = 2
 text = "RETURN TO COMMAND"
 
 [node name="PausePanel" type="PanelContainer" parent="HUD"]
+process_mode = 3
 offset_left = 440.0
 offset_top = 210.0
 offset_right = 840.0
@@ -267,7 +276,7 @@ custom_minimum_size = Vector2(0, 56)
 layout_mode = 2
 text = "QUIT TO MENU"
 
-[connection signal="pressed" from="HUD/TopBar/Pause" to="." method="_on_pause_pressed"]
+[connection signal="pressed" from="HUD/TopBar/HBox/Pause" to="." method="_on_pause_pressed"]
 [connection signal="pressed" from="HUD/CameraButtons/RotateLeft" to="." method="_on_rotate_left_pressed"]
 [connection signal="pressed" from="HUD/CameraButtons/SelectAll" to="." method="_on_select_all_pressed"]
 [connection signal="pressed" from="HUD/CameraButtons/RotateRight" to="." method="_on_rotate_right_pressed"]

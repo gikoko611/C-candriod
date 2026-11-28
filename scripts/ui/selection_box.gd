@@ -1,17 +1,17 @@
 extends Control
 
 var active := false
-var start_position := Vector2.ZERO
-var end_position := Vector2.ZERO
+var start_point := Vector2.ZERO
+var end_point := Vector2.ZERO
 
-func begin(position: Vector2) -> void:
+func begin(screen_point: Vector2) -> void:
 	active = true
-	start_position = position
-	end_position = position
+	start_point = screen_point
+	end_point = screen_point
 	queue_redraw()
 
-func update_end(position: Vector2) -> void:
-	end_position = position
+func update_end(screen_point: Vector2) -> void:
+	end_point = screen_point
 	queue_redraw()
 
 func finish() -> Rect2:
@@ -24,7 +24,7 @@ func cancel() -> void:
 	queue_redraw()
 
 func get_rect_value() -> Rect2:
-	return Rect2(start_position, end_position - start_position).abs()
+	return Rect2(start_point, end_point - start_point).abs()
 
 func _draw() -> void:
 	if not active:

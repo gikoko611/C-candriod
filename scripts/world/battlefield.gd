@@ -25,7 +25,6 @@ var credits := {0: 3000, 1: 3000}
 var selected_units: Array = []
 var selected_building: Node = null
 var placing_building := ""
-var placement_preview: MeshInstance3D
 var match_over := false
 var elapsed := 0.0
 var stats := {"produced": 0, "destroyed": 0, "lost": 0, "built": 0, "collected": 0}
@@ -41,16 +40,15 @@ var active_touch_count := 0
 @onready var camera_rig: RTSCameraController = $CameraRig
 @onready var entities: Node3D = $Entities
 @onready var ai_controller: RTSAIController = $AIController
-@onready var hud: CanvasLayer = $HUD
 @onready var selection_box: Control = $HUD/SelectionBox
 @onready var minimap: Control = $HUD/Minimap
-@onready var credits_label: Label = $HUD/TopBar/Credits
-@onready var power_label: Label = $HUD/TopBar/Power
-@onready var timer_label: Label = $HUD/TopBar/Timer
-@onready var objective_label: Label = $HUD/TopBar/Objective
-@onready var selection_label: Label = $HUD/CommandPanel/SelectionInfo
-@onready var production_panel: VBoxContainer = $HUD/CommandPanel/Production
-@onready var build_panel: VBoxContainer = $HUD/CommandPanel/Build
+@onready var credits_label: Label = $HUD/TopBar/HBox/Credits
+@onready var power_label: Label = $HUD/TopBar/HBox/Power
+@onready var timer_label: Label = $HUD/TopBar/HBox/Timer
+@onready var objective_label: Label = $HUD/TopBar/HBox/Objective
+@onready var selection_label: Label = $HUD/CommandPanel/VBox/SelectionInfo
+@onready var production_panel: VBoxContainer = $HUD/CommandPanel/VBox/Production
+@onready var build_panel: VBoxContainer = $HUD/CommandPanel/VBox/Build
 @onready var notification_label: Label = $HUD/Notification
 @onready var result_panel: PanelContainer = $HUD/ResultPanel
 @onready var result_label: Label = $HUD/ResultPanel/VBox/Result
@@ -58,6 +56,7 @@ var active_touch_count := 0
 
 func _ready() -> void:
 	add_to_group("battlefield")
+	get_tree().paused = false
 	minimap.setup(self)
 	_build_map()
 	_spawn_starting_forces()
@@ -80,16 +79,20 @@ func _process(delta: float) -> void:
 	_refresh_hud()
 	_check_victory()
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and not match_over:
+		_toggle_pause()
+
 # ---------------------------------------------------------------- map
 
 func _build_map() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20261129
 	for i in range(26):
-		var position := Vector3(rng.randf_range(-66.0, 66.0), 0.0, rng.randf_range(-66.0, 66.0))
-		if absf(position.x) < 16.0 and absf(position.z) < 16.0:
+		var spot := Vector3(rng.randf_range(-66.0, 66.0), 0.0, rng.randf_range(-66.0, 66.0))
+		if absf(spot.x) < 16.0 and absf(spot.z) < 16.0:
 			continue
-		if position.distance_to(Vector3(-52, 0, -52)) < 20.0 or position.distance_to(Vector3(52, 0, 52)) < 20.0:
+		if spot.distance_to(Vector3(-52, 0, -52)) < 20.0 or spot.distance_to(Vector3(52, 0, 52)) < 20.0:
 			continue
 		var rock := MeshInstance3D.new()
 		var box := BoxMesh.new()
@@ -98,10 +101,10 @@ func _build_map() -> void:
 		var material := StandardMaterial3D.new()
 		material.albedo_color = Color(0.36, 0.33, 0.28)
 		rock.material_override = material
-		rock.position = position + Vector3(0, box.size.y * 0.5, 0)
+		rock.position = spot + Vector3(0, box.size.y * 0.5, 0)
 		rock.rotation.y = rng.randf_range(0.0, TAU)
 		entities.add_child(rock)
-		pathfinder.set_solid_area(position, maxf(box.size.x, box.size.z) * 0.5 + 0.5, true)
+		pathfinder.set_solid_area(spot, maxf(box.size.x, box.size.z) * 0.5 + 0.5, true)
 	for supply_position in [Vector3(-36, 0, -30), Vector3(-30, 0, -46), Vector3(36, 0, 30), Vector3(30, 0, 46), Vector3(0, 0, 0), Vector3(-44, 0, 40), Vector3(44, 0, -40)]:
 		var supply := SUPPLY_SCENE.instantiate()
 		supply.position = supply_position
@@ -122,6 +125,7 @@ func _spawn_starting_forces() -> void:
 		spawn_unit(1, "Rifleman", Vector3(44 - i * 2.5, 0, 44))
 	spawn_unit(1, "Main Battle Tank", Vector3(40, 0, 50))
 	spawn_unit(1, "Harvester", Vector3(44, 0, 38))
+	stats["produced"] = 0
 	camera_rig.set_target(Vector3(-48, 0, -46))
 
 # ---------------------------------------------------------------- spawning
@@ -156,13 +160,16 @@ func building_destroyed(building: Node) -> void:
 	pathfinder.set_solid_area(building.global_position, building.footprint_radius, false)
 	if building == selected_building:
 		selected_building = null
+		_build_command_buttons()
 	if building.team == 0:
 		stats["lost"] += 1
 	else:
 		stats["destroyed"] += 1
 
 func _on_unit_died(unit: Node) -> void:
-	selected_units.erase(unit)
+	if selected_units.has(unit):
+		selected_units.erase(unit)
+		_build_command_buttons()
 	if unit.team == 0:
 		stats["lost"] += 1
 	else:
@@ -224,7 +231,7 @@ func get_power(team: int) -> int:
 			total += building.power_delta
 	return total
 
-func get_unit_cap(team: int) -> int:
+func get_unit_cap(_team: int) -> int:
 	match GameState.quality:
 		"Low": return 28
 		"Medium": return 40
@@ -306,28 +313,28 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("pause"):
 		_toggle_pause()
 
-func _begin_press(position: Vector2) -> void:
+func _begin_press(screen_point: Vector2) -> void:
 	press_active = true
-	press_start = position
+	press_start = screen_point
 	press_time = 0.0
 	dragging = false
 	long_press_fired = false
 
-func _drag_press(position: Vector2) -> void:
+func _drag_press(screen_point: Vector2) -> void:
 	if long_press_fired or placing_building != "":
 		return
-	if not dragging and position.distance_to(press_start) > DRAG_THRESHOLD:
+	if not dragging and screen_point.distance_to(press_start) > DRAG_THRESHOLD:
 		dragging = true
 		selection_box.begin(press_start)
 	if dragging:
-		selection_box.update_end(position)
+		selection_box.update_end(screen_point)
 
 func _cancel_press() -> void:
 	press_active = false
 	dragging = false
 	selection_box.cancel()
 
-func _end_press(position: Vector2) -> void:
+func _end_press(screen_point: Vector2) -> void:
 	if not press_active:
 		return
 	press_active = false
@@ -338,12 +345,12 @@ func _end_press(position: Vector2) -> void:
 		_select_in_rect(selection_box.finish())
 		return
 	if placing_building != "":
-		_try_place_building(position)
+		_try_place_building(screen_point)
 		return
-	_handle_tap(position)
+	_handle_tap(screen_point)
 
-func _handle_tap(screen_position: Vector2) -> void:
-	var hit := _raycast(screen_position)
+func _handle_tap(screen_point: Vector2) -> void:
+	var hit := _raycast(screen_point)
 	if hit.is_empty():
 		return
 	var collider: Node = hit.get("collider")
@@ -364,23 +371,23 @@ func _handle_tap(screen_position: Vector2) -> void:
 	else:
 		_clear_selection()
 
-func _handle_long_press(screen_position: Vector2) -> void:
+func _handle_long_press(screen_point: Vector2) -> void:
 	if placing_building != "":
 		placing_building = ""
 		_notify("Placement cancelled.")
 		return
 	if selected_units.is_empty():
 		return
-	var hit := _raycast(screen_position)
+	var hit := _raycast(screen_point)
 	if hit.is_empty():
 		return
 	_order_attack_move(hit["position"])
 	Input.vibrate_handheld(30)
 
-func _raycast(screen_position: Vector2) -> Dictionary:
+func _raycast(screen_point: Vector2) -> Dictionary:
 	var camera := camera_rig.get_camera()
-	var from := camera.project_ray_origin(screen_position)
-	var to := from + camera.project_ray_normal(screen_position) * 400.0
+	var from := camera.project_ray_origin(screen_point)
+	var to := from + camera.project_ray_normal(screen_point) * 400.0
 	var query := PhysicsRayQueryParameters3D.create(from, to)
 	query.collision_mask = 0b1111
 	return get_world_3d().direct_space_state.intersect_ray(query)
@@ -423,7 +430,7 @@ func _select_in_rect(rect: Rect2) -> void:
 
 func _order_move(target: Vector3) -> void:
 	var count := selected_units.size()
-	var columns := ceili(sqrt(float(count)))
+	var columns := maxi(1, ceili(sqrt(float(count))))
 	var index := 0
 	for unit in selected_units:
 		if not is_instance_valid(unit):
@@ -465,8 +472,8 @@ func _start_placement(type_name: String) -> void:
 	placing_building = type_name
 	_notify("Tap the ground near your base to place %s. Long-press to cancel." % type_name)
 
-func _try_place_building(screen_position: Vector2) -> void:
-	var hit := _raycast(screen_position)
+func _try_place_building(screen_point: Vector2) -> void:
+	var hit := _raycast(screen_point)
 	if hit.is_empty():
 		return
 	var spot: Vector3 = hit["position"]
@@ -543,7 +550,7 @@ func _refresh_hud() -> void:
 	elif is_instance_valid(selected_building):
 		var queue_text := ""
 		for item in selected_building.production_queue:
-			queue_text += "\n• %s (%.0fs)" % [item["unit_type"], item["remaining"]]
+			queue_text += "\n- %s (%.0fs)" % [item["unit_type"], item["remaining"]]
 		selection_label.text = "%s  %d/%d%s" % [selected_building.building_type, ceili(selected_building.health), ceili(selected_building.max_health), queue_text]
 	else:
 		selection_label.text = "Tap a unit or building. Drag to box-select. Long-press ground for attack-move."
