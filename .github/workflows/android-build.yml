@@ -2,7 +2,7 @@ name: Android APK
 
 on:
   push:
-    branches: [main, feature/playable-rts-vertical-slice]
+    branches: [main, feature/**]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -26,34 +26,33 @@ jobs:
         with:
           lfs: true
 
-      - name: Install Godot export templates
-        shell: bash
-        run: |
-          mkdir -p ~/.local/share/godot/export_templates
-          if [ -d "/root/.local/share/godot/export_templates/${GODOT_VERSION}.stable" ]; then
-            cp -a "/root/.local/share/godot/export_templates/${GODOT_VERSION}.stable" ~/.local/share/godot/export_templates/
-          fi
-
       - name: Import assets and parse scripts
         shell: bash
-        run: godot --headless --path . --editor --quit --verbose
+        run: godot --headless --path . --editor --quit --verbose 2>&1 | tee build-import.log
+
+      - name: Fail on script errors
+        shell: bash
+        run: |
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" build-import.log; then
+            echo "GDScript errors detected during import."
+            exit 1
+          fi
 
       - name: Export ARMv7 debug APK
         shell: bash
         run: |
           mkdir -p build/android
-          godot --headless --path . --verbose --export-debug "Android ARMv7 Debug" "build/android/GI-Frontline-armv7-debug.apk"
+          godot --headless --path . --verbose --export-debug "Android ARMv7 Debug" "build/android/GI-Frontline-armv7-debug.apk" 2>&1 | tee build/android/export-armv7.log
+          test -s build/android/GI-Frontline-armv7-debug.apk
 
       - name: Export ARM64 debug APK
         shell: bash
-        run: godot --headless --path . --verbose --export-debug "Android ARM64 Debug" "build/android/GI-Frontline-arm64-debug.apk"
+        run: |
+          godot --headless --path . --verbose --export-debug "Android ARM64 Debug" "build/android/GI-Frontline-arm64-debug.apk" 2>&1 | tee build/android/export-arm64.log
+          test -s build/android/GI-Frontline-arm64-debug.apk
 
-      - name: Write checksums
-        shell: bash
-        run: sha256sum build/android/*.apk | tee build/android/SHA256SUMS.txt
-
-      - name: Export signed release APKs when secrets exist
-        if: ${{ env.RELEASE_KEYSTORE_B64 != '' }}
+      - name: Export signed release APKs when signing secrets exist
+        if: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 != '' }}
         env:
           RELEASE_KEYSTORE_B64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
           GODOT_ANDROID_KEYSTORE_RELEASE_USER: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
@@ -65,7 +64,10 @@ jobs:
           godot --headless --path . --export-release "Android ARMv7 Debug" "build/android/GI-Frontline-armv7-release.apk"
           godot --headless --path . --export-release "Android ARM64 Debug" "build/android/GI-Frontline-arm64-release.apk"
           rm -f /tmp/frontline-release.keystore
-          sha256sum build/android/*release.apk >> build/android/SHA256SUMS.txt
+
+      - name: Write checksums
+        shell: bash
+        run: sha256sum build/android/*.apk | tee build/android/SHA256SUMS.txt
 
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
