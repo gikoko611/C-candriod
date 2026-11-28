@@ -1,6 +1,7 @@
 extends Node
 
 const SETTINGS_PATH := "user://settings.cfg"
+const PROFILE_PATH := "user://profile.cfg"
 
 var game_mode: String = "skirmish"
 var player_faction: String = "Western Alliance"
@@ -9,9 +10,11 @@ var difficulty: String = "Normal"
 var quality: String = "Low"
 var master_volume: float = 0.8
 var effects_volume: float = 0.9
+var profile := {"wins": 0, "losses": 0, "matches": 0, "enemies_destroyed": 0, "resources_collected": 0, "play_seconds": 0.0}
 
 func _ready() -> void:
 	load_settings()
+	load_profile()
 	apply_settings()
 
 func start_match(mode: String, selected_difficulty: String = "Normal") -> void:
@@ -59,3 +62,30 @@ func load_settings() -> void:
 	quality = str(config.get_value("graphics", "quality", "Low"))
 	master_volume = float(config.get_value("audio", "master", 0.8))
 	effects_volume = float(config.get_value("audio", "effects", 0.9))
+
+func record_result(victory: bool, match_stats: Dictionary, seconds: float) -> void:
+	profile["matches"] = int(profile["matches"]) + 1
+	profile["wins" if victory else "losses"] = int(profile["wins" if victory else "losses"]) + 1
+	profile["enemies_destroyed"] = int(profile["enemies_destroyed"]) + int(match_stats.get("destroyed", 0))
+	profile["resources_collected"] = int(profile["resources_collected"]) + int(match_stats.get("collected", 0))
+	profile["play_seconds"] = float(profile["play_seconds"]) + seconds
+	save_profile()
+
+func save_profile() -> void:
+	var config := ConfigFile.new()
+	for key in profile.keys():
+		config.set_value("profile", key, profile[key])
+	config.save(PROFILE_PATH)
+
+func load_profile() -> void:
+	var config := ConfigFile.new()
+	if config.load(PROFILE_PATH) != OK:
+		return
+	for key in profile.keys():
+		profile[key] = config.get_value("profile", key, profile[key])
+
+func get_profile_summary() -> String:
+	var total_seconds := int(float(profile["play_seconds"]))
+	return "Matches: %d\nVictories: %d\nDefeats: %d\nEnemy units/structures destroyed: %d\nSupply collected: %d\nBattle time: %dh %02dm" % [
+		int(profile["matches"]), int(profile["wins"]), int(profile["losses"]), int(profile["enemies_destroyed"]), int(profile["resources_collected"]), total_seconds / 3600, (total_seconds / 60) % 60
+	]
