@@ -2,13 +2,15 @@ name: Android APK
 
 on:
   push:
-    branches: [main, "feature/**"]
+    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
+  pull-requests: write
+  issues: write
 
 env:
   GODOT_VERSION: 4.5.2
@@ -32,25 +34,39 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p "$HOME/.config/godot"
-          mkdir -p "$HOME/.local/share/godot/export_templates"
-          if [ "$HOME" != "/root" ]; then
-            cp -a /root/.config/godot/. "$HOME/.config/godot/"
-            rm -rf "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
-            cp -a "/root/.local/share/godot/export_templates/${GODOT_VERSION}.stable" "$HOME/.local/share/godot/export_templates/"
-          fi
-          test -s "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/android_debug.apk"
-          test -s "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/android_release.apk"
-          godot --version
+          mkdir -p build/logs
+          {
+            echo "HOME=$HOME"
+            mkdir -p "$HOME/.config/godot"
+            mkdir -p "$HOME/.local/share/godot/export_templates"
+            if [ "$HOME" != "/root" ]; then
+              cp -a /root/.config/godot/. "$HOME/.config/godot/" || true
+              rm -rf "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+              cp -a "/root/.local/share/godot/export_templates/${GODOT_VERSION}.stable" "$HOME/.local/share/godot/export_templates/"
+            fi
+            ls -la "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable" | head -40
+            test -s "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/android_debug.apk"
+            test -s "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/android_release.apk"
+            godot --version
+          } 2>&1 | tee build/logs/setup.log
 
-      - name: Import assets and parse scripts
+      # Pass 1 builds .godot/global_script_class_cache.cfg. On a fresh checkout,
+      # scripts that use another script's class_name as a type can report
+      # "Could not find type" during this pass, so its output is not gated.
+      - name: Import assets (pass 1, builds class cache)
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path . --import 2>&1 | tee build/logs/import-pass1.log || true
+          test -f .godot/global_script_class_cache.cfg && cat .godot/global_script_class_cache.cfg | tee build/logs/class-cache.log || echo "class cache missing" | tee build/logs/class-cache.log
+
+      - name: Import assets and parse scripts (pass 2, gated)
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p build/logs
-          godot --headless --path . --editor --quit --verbose 2>&1 | tee build/logs/import.log
-          if grep -En "SCRIPT ERROR|Parse Error|Failed to load script" build/logs/import.log; then
-            echo "GDScript errors detected during import."
+          godot --headless --path . --editor --quit 2>&1 | tee build/logs/import.log
+          if grep -En "SCRIPT ERROR|Parse Error|Failed to load script|Could not find type|Identifier .* not declared" build/logs/import.log; then
+            echo "::error::GDScript errors detected during import (see PR comment or CI logs artifact)."
             exit 1
           fi
 
@@ -58,10 +74,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          godot --headless --path . --quit-after 8 --verbose res://scenes/main_menu.tscn 2>&1 | tee build/logs/smoke-main-menu.log
-          godot --headless --path . --quit-after 12 --verbose res://scenes/battlefield.tscn 2>&1 | tee build/logs/smoke-battlefield.log
-          if grep -En "SCRIPT ERROR|Parse Error|Failed to load script" build/logs/smoke-*.log; then
-            echo "GDScript errors detected during scene smoke tests."
+          timeout 120 godot --headless --path . --quit-after 8 res://scenes/main_menu.tscn 2>&1 | tee build/logs/smoke-main-menu.log
+          timeout 120 godot --headless --path . --quit-after 30 res://scenes/battlefield.tscn 2>&1 | tee build/logs/smoke-battlefield.log
+          if grep -En "SCRIPT ERROR|Parse Error|Failed to load script|Invalid call|Invalid access|Invalid get index" build/logs/smoke-*.log; then
+            echo "::error::Runtime script errors detected during scene smoke tests."
             exit 1
           fi
 
@@ -72,7 +88,9 @@ jobs:
           mkdir -p build/android
           godot --headless --path . --verbose --export-debug "Android ARMv7 Debug" "build/android/GI-Frontline-armv7-debug.apk" 2>&1 | tee build/logs/export-armv7.log
           test "$(stat -c%s build/android/GI-Frontline-armv7-debug.apk)" -gt 1000000
-          unzip -t build/android/GI-Frontline-armv7-debug.apk | tee build/logs/unzip-armv7.log
+          unzip -t build/android/GI-Frontline-armv7-debug.apk > build/logs/unzip-armv7.log
+          unzip -l build/android/GI-Frontline-armv7-debug.apk | grep -E "lib/" | tee build/logs/abi-armv7.log
+          grep -q "lib/armeabi-v7a/" build/logs/abi-armv7.log
 
       - name: Export ARM64 debug APK
         shell: bash
@@ -80,7 +98,9 @@ jobs:
           set -euo pipefail
           godot --headless --path . --verbose --export-debug "Android ARM64 Debug" "build/android/GI-Frontline-arm64-debug.apk" 2>&1 | tee build/logs/export-arm64.log
           test "$(stat -c%s build/android/GI-Frontline-arm64-debug.apk)" -gt 1000000
-          unzip -t build/android/GI-Frontline-arm64-debug.apk | tee build/logs/unzip-arm64.log
+          unzip -t build/android/GI-Frontline-arm64-debug.apk > build/logs/unzip-arm64.log
+          unzip -l build/android/GI-Frontline-arm64-debug.apk | grep -E "lib/" | tee build/logs/abi-arm64.log
+          grep -q "lib/arm64-v8a/" build/logs/abi-arm64.log
 
       - name: Export signed release APKs when signing secrets exist
         if: env.HAS_RELEASE_KEYSTORE == 'true'
@@ -119,3 +139,38 @@ jobs:
           path: build/android/
           if-no-files-found: error
           retention-days: 14
+
+      # Posts the tail of every log to the PR so the failure can be read
+      # without signing in to the Actions log viewer.
+      - name: Report result to pull request
+        if: always() && github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        env:
+          JOB_STATUS: ${{ job.status }}
+        with:
+          script: |
+            const fs = require('fs');
+            const path = require('path');
+            const dir = 'build/logs';
+            let body = `### Android CI: ${process.env.JOB_STATUS.toUpperCase()}\n\nCommit: \`${context.sha.substring(0, 7)}\` · [Run](${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId})\n`;
+            const order = ['setup.log','class-cache.log','import-pass1.log','import.log','smoke-main-menu.log','smoke-battlefield.log','export-armv7.log','abi-armv7.log','export-arm64.log','abi-arm64.log'];
+            const files = fs.existsSync(dir) ? fs.readdirSync(dir) : [];
+            const sorted = order.filter(f => files.includes(f)).concat(files.filter(f => !order.includes(f)));
+            for (const f of sorted) {
+              const text = fs.readFileSync(path.join(dir, f), 'utf8');
+              const lines = text.split('\n');
+              const errors = lines.filter(l => /ERROR|Error|error:|Could not|Failed|Invalid/.test(l)).slice(0, 25);
+              const tail = lines.slice(-30).join('\n');
+              body += `\n<details><summary>${f} (${lines.length} lines, ${errors.length} error-like lines)</summary>\n\n`;
+              if (errors.length) body += 'Error-like lines:\n```\n' + errors.join('\n').substring(0, 5000) + '\n```\n';
+              body += 'Last 30 lines:\n```\n' + tail.substring(0, 5000) + '\n```\n</details>\n';
+            }
+            if (fs.existsSync('build/android/SHA256SUMS.txt')) {
+              body += '\nAPK checksums:\n```\n' + fs.readFileSync('build/android/SHA256SUMS.txt', 'utf8') + '```\n';
+            }
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body: body.substring(0, 64000)
+            });
