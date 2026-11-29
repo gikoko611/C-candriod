@@ -53,6 +53,7 @@ common/max_physics_steps_per_frame=4
 [rendering]
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
 textures/default_filters/use_nearest_mipmap_filter=false
 textures/canvas_textures/default_texture_filter=1
 limits/time/time_rollover_secs=3600.0

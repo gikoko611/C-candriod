@@ -4,15 +4,15 @@ No APK should be called verified until the workflow is green, its checksum match
 
 ## A. GitHub Actions: no local PC required
 
-`.github/workflows/android-build.yml` runs for `main`, `feature/**`, pull requests to `main`, and manual dispatches. It uses Godot 4.5.2 and performs these gates:
+`.github/workflows/android-build.yml` runs for pushes to `main`, pull requests targeting `main`, and manual dispatches. It uses Godot 4.5.2 and performs these gates:
 
 1. Copy the container’s Godot editor configuration and `4.5.2.stable` export templates into the Actions home directory.
-2. Import the project and reject GDScript parse/load errors.
+2. Import the project (two passes) and reject GDScript parse/load errors.
 3. Start the main-menu and battlefield scenes for a few headless frames.
 4. Export separate ARMv7 and ARM64 debug APKs.
-5. Require each APK to exceed 1 MB and pass ZIP integrity testing.
+5. Require each APK to exceed 1 MB, pass ZIP integrity testing and contain the expected `lib/<abi>/` directory.
 6. Generate `SHA256SUMS.txt`.
-7. Upload diagnostic logs even if a later gate fails.
+7. Upload diagnostic logs even if a later gate fails, and post the log tails as a pull-request comment.
 8. Upload APK artifacts only after all required gates pass.
 
 ### Download, verify and install
@@ -70,9 +70,10 @@ godot --headless --path . --export-debug "Android ARMv7 Debug" build/android/GI-
 unzip -t build/android/GI-Frontline-armv7-debug.apk
 ```
 
-## D. ABI policy
+## D. ABI and SDK policy
 
 - Keep ARMv7 and ARM64 as separate presets and artifacts.
 - Do not add a native dependency unless its binary exists for every preset that includes it.
-- The minimum Android SDK is 29, matching Android 10.
+- The design target is Android 10 and newer. The presets do not use a Gradle build, and Godot only allows the minimum SDK to be overridden when Gradle build is enabled, so the APK manifest carries the minimum SDK of Godot's prebuilt template. The APK may therefore install on Android versions older than 10; those versions are not a supported target and are not tested. Pinning minSdk 29 requires switching the presets to a Gradle build.
+- `rendering/textures/vram_compression/import_etc2_astc` must stay enabled in `project.godot`; Godot refuses to export for Android without it.
 - A successful ARM64 build is not evidence that the ARMv7 build works.
