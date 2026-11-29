@@ -2,50 +2,50 @@
 
 A mobile-first 3D real-time strategy game for Android.
 
-**Brand:** G.I · Powered by I KO KO
-**Package:** `com.ikoko.frontline`
-**Engine:** Godot 4.5 (GL Compatibility renderer, GDScript)
+**Brand:** G.I · Powered by I KO KO  
+**Package:** `com.ikoko.frontline`  
+**Engine:** Godot 4.5 (GL Compatibility renderer, GDScript)  
 **Targets:** armeabi-v7a and arm64-v8a, Android 10+ (minSdk 29)
 
-## Current status: Vertical Slice 0.1.0
+## Current status: unverified vertical-slice source
 
-This repository contains a real, playable RTS core, not a mockup:
+The repository now contains source code for an RTS vertical slice, but it has **not yet passed CI, produced a verified APK, or been tested on a physical Android device**. The entries below mean “implemented in source”, not “confirmed working”. Do not merge or describe this build as playable until the latest Android APK workflow is green and the manual checks in `TESTING.md` are recorded.
 
-| System | State |
-|---|---|
-| Main menu (12 buttons) | All buttons respond. Skirmish and Settings are fully functional; the others show an honest status panel until their phase ships. |
-| Skirmish battle | One complete match on the "Scorched Divide" map against AI, 5 difficulty levels, win/lose conditions. |
-| Units | Rifleman, Missile Soldier, Main Battle Tank, Harvester (placeholder procedural meshes). |
-| Buildings | Command Center, Power Plant, Barracks, War Factory, Defense Tower with construction timers, production queues and power. |
-| Economy | Harvesters collect supply from finite supply piles and return it to the Command Center. Power shortage slows production 1.8x. |
-| Pathfinding | 80x80 A* grid with obstacle marking for rocks and buildings. |
-| AI | Builds Power/War Factory/Towers, trains counter units, attacks nearest targets, think interval scales with difficulty. |
-| Touch controls | Tap select, drag box select, tap to move, long-press attack-move, two-finger pan/pinch zoom/twist rotate, minimap tap. |
-| HUD | Credits, power, timer, objective, minimap, selection panel, production and construction buttons, pause, result screen. |
-| Settings | Low/Medium/High/Ultra profile (FPS cap, 3D resolution scale, unit cap), volume sliders, saved to `user://settings.cfg`. |
-| Profile | Match statistics stored locally. |
-| CI | GitHub Actions exports ARMv7 and ARM64 debug APKs on every push. |
+| System | Implementation state | Verification state |
+|---|---|---|
+| Main menu | 12 connected buttons; Skirmish and Settings have source implementations; unfinished modes show status panels | Not run-tested |
+| Skirmish battle | One generated map, AI opponent, five difficulty values, win/lose code | Not run-tested |
+| Units | Rifleman, Missile Soldier, Main Battle Tank, Harvester using placeholder procedural meshes | Not run-tested |
+| Buildings | Command Center, Power Plant, Barracks, War Factory, Defense Tower; construction, queues, power and tower auto-fire are coded | Not run-tested |
+| Economy | Harvester supply loop and finite supply piles are coded | Not run-tested |
+| Pathfinding | 80x80 A* grid with obstacle marking is coded | Not run-tested |
+| AI | Build, train and attack logic is coded | Not run-tested |
+| Touch controls | Selection, orders, camera gestures and minimap navigation are coded | No phone test |
+| HUD and settings | HUD, pause, result panels, quality profiles and persisted settings are coded | Not run-tested |
+| Android CI | ARMv7 and ARM64 export workflow, smoke tests, APK integrity checks and diagnostic-log upload are configured | Awaiting a green workflow run |
 
-Not implemented yet (see `ROADMAP.md`): campaign missions, Generals Challenge, map editor, technology trees, superweapons, replays, save/load mid-match, audio assets, 3D art assets, three distinct factions.
+Not implemented yet: campaign missions, Generals Challenge, map editor, technology trees, superweapons, replays, mid-match save/load, audio assets, production 3D assets and three distinct faction rosters. See `ROADMAP.md`.
 
 ## Build without a PC
 
-1. Push to `main` or open a pull request.
-2. Open the **Actions** tab, select the latest **Android APK** run.
-3. Download the `GI-Frontline-Android-<sha>` artifact. It contains both APKs, logs and `SHA256SUMS.txt`.
-4. Install `GI-Frontline-armv7-debug.apk` on 32-bit devices (Redmi 9A) or `GI-Frontline-arm64-debug.apk` on 64-bit devices.
+1. Push a commit or manually run **Android APK** in the Actions tab.
+2. Confirm that **Validate project and export APKs** is green. A red run is not an APK release.
+3. Download `GI-Frontline-Android-<sha>` from the run’s Artifacts section.
+4. Verify the APK against `SHA256SUMS.txt`.
+5. Install `GI-Frontline-armv7-debug.apk` on a 32-bit Android userspace or `GI-Frontline-arm64-debug.apk` on a 64-bit Android userspace.
+6. Execute the manual matrix in `TESTING.md`; record the device, Android version, ABI, FPS and failures.
 
-Full instructions: `BUILD_ANDROID.md`.
+If CI fails, download `GI-Frontline-CI-logs-<sha>`. Full instructions are in `BUILD_ANDROID.md`.
 
 ## Documents
 
-- `GAME_DESIGN_DOCUMENT.md` - factions, units, economy, modes
-- `ARCHITECTURE.md` - engine choice, module layout, performance budget
-- `ROADMAP.md` - phased plan with acceptance criteria
-- `ASSET_MANIFEST.md` - every asset, its origin and licence
-- `BUILD_ANDROID.md` - CI, local export, signing
-- `TESTING.md` - manual test matrix and device checklist
+- `GAME_DESIGN_DOCUMENT.md` - current mechanics and faction targets
+- `ARCHITECTURE.md` - engine choice, module layout and performance budget
+- `ROADMAP.md` - phased plan and acceptance tracking
+- `ASSET_MANIFEST.md` - asset origins and licences
+- `BUILD_ANDROID.md` - CI, local export and signing
+- `TESTING.md` - automated checks and physical-device matrix
 
-## Licence of assets
+## Asset policy
 
-All code, SVG branding and procedural geometry are original. No Command & Conquer assets are included or may be added.
+The repository contains original code, SVG branding and procedural placeholder geometry. It does not contain Command & Conquer assets, and proprietary assets must not be added.

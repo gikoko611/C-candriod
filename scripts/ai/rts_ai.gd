@@ -1,12 +1,12 @@
 extends Node
 class_name RTSAIController
 
-@export var team := 1
-@export var difficulty := "Normal"
+@export var team: int = 1
+@export var difficulty: String = "Normal"
 
 var battlefield: Node
-var think_timer := 0.0
-var build_timer := 8.0
+var think_timer: float = 0.0
+var build_timer: float = 8.0
 
 func setup(owner_battlefield: Node, ai_team: int, level: String) -> void:
 	battlefield = owner_battlefield
@@ -30,10 +30,10 @@ func _run_strategy() -> void:
 		battlefield.ai_construct(team)
 
 func _train_counter_units() -> void:
-	var factories := battlefield.get_buildings(team, "War Factory")
-	var barracks := battlefield.get_buildings(team, "Barracks")
-	var enemy_count := battlefield.get_units(0, true).size()
-	var own_count := battlefield.get_units(team, true).size()
+	var factories: Array = battlefield.get_buildings(team, "War Factory")
+	var barracks: Array = battlefield.get_buildings(team, "Barracks")
+	var enemy_count: int = battlefield.get_units(0, true).size()
+	var own_count: int = battlefield.get_units(team, true).size()
 	if own_count >= battlefield.get_unit_cap(team):
 		return
 	if not factories.is_empty() and battlefield.get_credits(team) >= 600 and (enemy_count >= own_count or difficulty in ["Hard", "Brutal", "Insane"]):
@@ -42,24 +42,25 @@ func _train_counter_units() -> void:
 		battlefield.queue_unit_from_building(barracks[0], "Missile Soldier", 180, _production_multiplier() * 4.0)
 
 func _assign_combat_targets() -> void:
-	var enemies := battlefield.get_units(0, false)
+	var enemies: Array = battlefield.get_units(0, false)
 	if enemies.is_empty():
 		enemies = battlefield.get_buildings(0, "")
 	if enemies.is_empty():
 		return
 	for unit in battlefield.get_units(team, true):
 		if unit.current_state == "idle" or not is_instance_valid(unit.attack_target):
-			var target = _nearest_target(unit.global_position, enemies)
+			var target: Node3D = _nearest_target(unit.global_position, enemies)
 			if is_instance_valid(target):
 				unit.issue_attack(target)
 
 func _nearest_target(origin: Vector3, targets: Array) -> Node3D:
 	var best: Node3D
-	var best_distance := INF
-	for target in targets:
+	var best_distance: float = INF
+	for target_value in targets:
+		var target: Node3D = target_value as Node3D
 		if not is_instance_valid(target):
 			continue
-		var distance := origin.distance_squared_to(target.global_position)
+		var distance: float = origin.distance_squared_to(target.global_position)
 		if distance < best_distance:
 			best_distance = distance
 			best = target

@@ -4,24 +4,24 @@ class_name RTSBuilding
 signal died(building)
 signal production_changed(building)
 
-@export var team := 0
-@export var building_type := "Command Center"
-@export var max_health := 1200.0
-@export var power_delta := 0
-@export var footprint_radius := 4.0
-@export var weapon_damage := 0.0
-@export var attack_range := 0.0
-@export var reload_time := 1.0
+@export var team: int = 0
+@export var building_type: String = "Command Center"
+@export var max_health: float = 1200.0
+@export var power_delta: int = 0
+@export var footprint_radius: float = 4.0
+@export var weapon_damage: float = 0.0
+@export var attack_range: float = 0.0
+@export var reload_time: float = 1.0
 
-var health := 1200.0
-var selected := false
-var construction_progress := 1.0
-var construction_duration := 0.0
+var health: float = 1200.0
+var selected: bool = false
+var construction_progress: float = 1.0
+var construction_duration: float = 0.0
 var production_queue: Array[Dictionary] = []
-var is_dead := false
-var reload_remaining := 0.0
-var scan_remaining := 0.0
-var current_target: Node3D
+var is_dead: bool = false
+var reload_remaining: float = 0.0
+var scan_remaining: float = 0.0
+var current_target: RTSUnit
 
 @onready var mesh: MeshInstance3D = $Mesh
 @onready var selection_base: MeshInstance3D = $SelectionBase
@@ -84,8 +84,8 @@ func _process(delta: float) -> void:
 		return
 	production_queue[0]["remaining"] = float(production_queue[0]["remaining"]) - delta
 	if float(production_queue[0]["remaining"]) <= 0.0:
-		var item := production_queue.pop_front()
-		var battlefield := get_tree().get_first_node_in_group("battlefield")
+		var item: Dictionary = production_queue.pop_front()
+		var battlefield: Node = get_tree().get_first_node_in_group("battlefield")
 		if is_instance_valid(battlefield):
 			battlefield.spawn_unit(team, str(item["unit_type"]), spawn_point.global_position)
 		production_changed.emit(self)
@@ -94,7 +94,7 @@ func _process(delta: float) -> void:
 func _update_defense(delta: float) -> void:
 	reload_remaining = maxf(0.0, reload_remaining - delta)
 	scan_remaining = maxf(0.0, scan_remaining - delta)
-	var battlefield := get_tree().get_first_node_in_group("battlefield")
+	var battlefield: Node = get_tree().get_first_node_in_group("battlefield")
 	if not is_instance_valid(battlefield):
 		return
 	var power_ok: bool = battlefield.get_power(team) >= 0
@@ -109,10 +109,13 @@ func _update_defense(delta: float) -> void:
 	if scan_remaining > 0.0:
 		return
 	scan_remaining = 0.5
-	var enemy_team := 1 if team == 0 else 0
-	var best_distance := attack_range * attack_range
-	for unit in battlefield.get_units(enemy_team, false):
-		var distance := global_position.distance_squared_to(unit.global_position)
+	var enemy_team: int = 1 if team == 0 else 0
+	var best_distance: float = attack_range * attack_range
+	for unit_value in battlefield.get_units(enemy_team, false):
+		var unit: RTSUnit = unit_value as RTSUnit
+		if not is_instance_valid(unit):
+			continue
+		var distance: float = global_position.distance_squared_to(unit.global_position)
 		if distance <= best_distance:
 			best_distance = distance
 			current_target = unit
@@ -171,7 +174,7 @@ func _die() -> void:
 	collision_layer = 0
 	collision_mask = 0
 	died.emit(self)
-	var battlefield := get_tree().get_first_node_in_group("battlefield")
+	var battlefield: Node = get_tree().get_first_node_in_group("battlefield")
 	if is_instance_valid(battlefield) and battlefield.has_method("building_destroyed"):
 		battlefield.building_destroyed(self)
 	var tween := create_tween()

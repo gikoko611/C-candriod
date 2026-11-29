@@ -2,7 +2,7 @@ name: Android APK
 
 on:
   push:
-    branches: [main, feature/**]
+    branches: [main, "feature/**"]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -28,30 +28,59 @@ jobs:
         with:
           lfs: true
 
-      - name: Import assets and parse scripts
-        shell: bash
-        run: godot --headless --path . --editor --quit --verbose 2>&1 | tee build-import.log
-
-      - name: Fail on script errors
+      - name: Set up Godot export templates
         shell: bash
         run: |
-          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" build-import.log; then
+          set -euo pipefail
+          mkdir -p "$HOME/.config/godot"
+          mkdir -p "$HOME/.local/share/godot/export_templates"
+          if [ "$HOME" != "/root" ]; then
+            cp -a /root/.config/godot/. "$HOME/.config/godot/"
+            rm -rf "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+            cp -a "/root/.local/share/godot/export_templates/${GODOT_VERSION}.stable" "$HOME/.local/share/godot/export_templates/"
+          fi
+          test -s "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/android_debug.apk"
+          test -s "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/android_release.apk"
+          godot --version
+
+      - name: Import assets and parse scripts
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/logs
+          godot --headless --path . --editor --quit --verbose 2>&1 | tee build/logs/import.log
+          if grep -En "SCRIPT ERROR|Parse Error|Failed to load script" build/logs/import.log; then
             echo "GDScript errors detected during import."
+            exit 1
+          fi
+
+      - name: Smoke-test main menu and battlefield scenes
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --headless --path . --quit-after 8 --verbose res://scenes/main_menu.tscn 2>&1 | tee build/logs/smoke-main-menu.log
+          godot --headless --path . --quit-after 12 --verbose res://scenes/battlefield.tscn 2>&1 | tee build/logs/smoke-battlefield.log
+          if grep -En "SCRIPT ERROR|Parse Error|Failed to load script" build/logs/smoke-*.log; then
+            echo "GDScript errors detected during scene smoke tests."
             exit 1
           fi
 
       - name: Export ARMv7 debug APK
         shell: bash
         run: |
+          set -euo pipefail
           mkdir -p build/android
-          godot --headless --path . --verbose --export-debug "Android ARMv7 Debug" "build/android/GI-Frontline-armv7-debug.apk" 2>&1 | tee build/android/export-armv7.log
-          test -s build/android/GI-Frontline-armv7-debug.apk
+          godot --headless --path . --verbose --export-debug "Android ARMv7 Debug" "build/android/GI-Frontline-armv7-debug.apk" 2>&1 | tee build/logs/export-armv7.log
+          test "$(stat -c%s build/android/GI-Frontline-armv7-debug.apk)" -gt 1000000
+          unzip -t build/android/GI-Frontline-armv7-debug.apk | tee build/logs/unzip-armv7.log
 
       - name: Export ARM64 debug APK
         shell: bash
         run: |
-          godot --headless --path . --verbose --export-debug "Android ARM64 Debug" "build/android/GI-Frontline-arm64-debug.apk" 2>&1 | tee build/android/export-arm64.log
-          test -s build/android/GI-Frontline-arm64-debug.apk
+          set -euo pipefail
+          godot --headless --path . --verbose --export-debug "Android ARM64 Debug" "build/android/GI-Frontline-arm64-debug.apk" 2>&1 | tee build/logs/export-arm64.log
+          test "$(stat -c%s build/android/GI-Frontline-arm64-debug.apk)" -gt 1000000
+          unzip -t build/android/GI-Frontline-arm64-debug.apk | tee build/logs/unzip-arm64.log
 
       - name: Export signed release APKs when signing secrets exist
         if: env.HAS_RELEASE_KEYSTORE == 'true'
@@ -61,15 +90,27 @@ jobs:
           GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
         shell: bash
         run: |
+          set -euo pipefail
           echo "$RELEASE_KEYSTORE_B64" | base64 --decode > /tmp/frontline-release.keystore
           export GODOT_ANDROID_KEYSTORE_RELEASE_PATH=/tmp/frontline-release.keystore
-          godot --headless --path . --export-release "Android ARMv7 Debug" "build/android/GI-Frontline-armv7-release.apk"
-          godot --headless --path . --export-release "Android ARM64 Debug" "build/android/GI-Frontline-arm64-release.apk"
+          godot --headless --path . --export-release "Android ARMv7 Debug" "build/android/GI-Frontline-armv7-release.apk" 2>&1 | tee build/logs/export-armv7-release.log
+          godot --headless --path . --export-release "Android ARM64 Debug" "build/android/GI-Frontline-arm64-release.apk" 2>&1 | tee build/logs/export-arm64-release.log
+          test -s build/android/GI-Frontline-armv7-release.apk
+          test -s build/android/GI-Frontline-arm64-release.apk
           rm -f /tmp/frontline-release.keystore
 
       - name: Write checksums
         shell: bash
         run: sha256sum build/android/*.apk | tee build/android/SHA256SUMS.txt
+
+      - name: Upload diagnostic logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: GI-Frontline-CI-logs-${{ github.sha }}
+          path: build/logs/
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v4

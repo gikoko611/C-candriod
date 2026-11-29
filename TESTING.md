@@ -1,48 +1,62 @@
 # Testing
 
-## Automated (CI)
+No test in this document counts as passed until its result is recorded with a commit SHA, build-run link, device and tester. At the time of this update, the vertical slice has no completed runtime or physical-device pass.
 
-- Headless import with GDScript parse check.
-- Two APK exports; the job fails if either file is missing or empty.
+## Automated CI gates
+
+The Android workflow must complete all of these gates:
+
+1. Copy the Godot editor settings and `4.5.2.stable` export templates into the GitHub Actions home directory.
+2. Import assets headlessly and reject GDScript parse/load errors.
+3. Start the main-menu scene headlessly for 8 frames.
+4. Start the battlefield scene headlessly for 12 frames.
+5. Export separate armeabi-v7a and arm64-v8a debug APKs.
+6. Require each APK to exceed 1 MB and pass `unzip -t`.
+7. Generate SHA-256 checksums.
+8. Upload logs even when a later gate fails.
+
+A green CI run proves import, short headless scene startup and APK archive creation. It does not prove installation, touch behaviour, match completion or low-end performance.
 
 ## Manual test matrix
 
-Run on at least: Redmi 9A (ARMv7, Android 10, 3 GB) and one ARM64 phone.
+Run the full matrix on a Redmi 9A with 32-bit Android userspace and Android 10, plus one ARM64 Android phone.
 
-| # | Test | Expected |
-|---|---|---|
-| 1 | Install APK | Installs, icon shows G.I emblem |
-| 2 | Launch | Splash, then main menu in landscape, no crash within 60 s |
-| 3 | Press every menu button | Each opens a panel; Back returns; Exit closes the app |
-| 4 | Settings -> Low -> Save | Returning to menu keeps Low selected after restart |
-| 5 | Skirmish -> Normal -> Deploy | Battlefield loads, camera over player base |
-| 6 | Tap a Rifleman | Selection ring and label appear; panel shows 1x Rifleman |
-| 7 | Drag a box over the squad | All units selected; panel shows counts |
-| 8 | Tap ground | Units path around rocks and stop in formation |
-| 9 | Long-press ground near enemies | Units engage nearest enemy |
-| 10 | Tap Command Center -> Build Barracks -> tap ground near base | Credits drop by 400, building grows over 7 s |
-| 11 | Tap Barracks -> Rifleman | Credits drop by 100, unit spawns at the building after 3 s |
-| 12 | Watch Harvester | Travels to supply, returns, credits increase by 100 |
-| 13 | Build 4 Barracks with no Power Plant | Power turns red, queues run slower |
-| 14 | Two-finger drag, pinch, twist | Camera pans, zooms, rotates; never leaves map |
-| 15 | Tap minimap | Camera jumps |
-| 16 | Pause | Simulation halts; Resume continues; Quit returns to menu |
-| 17 | Destroy enemy Command Center | Result panel with stats; Profile updates |
-| 18 | Lose Command Center | Mission Failed panel |
-| 19 | Press Android back in battle | Pause panel (planned; currently no action) |
-| 20 | Background app and return | Game resumes without crash |
+| # | Test | Expected result | Recorded result |
+|---|---|---|---|
+| 1 | Install matching APK | Installs; G.I launcher icon appears | Not tested |
+| 2 | Launch | Splash then landscape menu; no crash for 60 seconds | Not tested |
+| 3 | Press every menu button | Each opens its implemented panel or honest status panel; Back returns; Exit closes | Not tested |
+| 4 | Settings → Low → Save → restart | Low remains selected | Not tested |
+| 5 | Skirmish → Normal → Deploy | Battlefield opens over player base | Not tested |
+| 6 | Tap a Rifleman | Selection ring/label appears; panel shows Rifleman | Not tested |
+| 7 | Drag over the squad | All enclosed player units become selected | Not tested |
+| 8 | Tap ground beyond rocks | Units use paths and stop near formation destinations | Not tested |
+| 9 | Long-press near enemies | Selected combat units attack nearby enemy targets | Not tested |
+| 10 | Build Barracks near Command Center | 400 credits deducted; construction completes near 7 seconds | Not tested |
+| 11 | Select Barracks → Rifleman | 100 credits deducted; unit spawns near 3 seconds | Not tested |
+| 12 | Observe Harvester loop | It gathers, returns and adds 100 credits per full trip | Not tested |
+| 13 | Create negative power | Power turns red and subsequent queue duration is multiplied by 1.8 | Not tested |
+| 14 | Put an enemy in tower range | Powered Defense Tower acquires and damages it | Not tested |
+| 15 | Two-finger drag, pinch and twist | Camera pans, zooms and rotates within bounds | Not tested |
+| 16 | Tap minimap | Camera target moves to tapped map position | Not tested |
+| 17 | Pause and Resume | Simulation stops and resumes | Not tested |
+| 18 | Press Android Back in battle | Pause panel opens; second Back resumes | Not tested |
+| 19 | Destroy enemy Command Center | Mission Accomplished panel and profile update | Not tested |
+| 20 | Lose player Command Center | Mission Failed panel appears | Not tested |
+| 21 | Background and return | App returns without losing the current match or crashing | Not tested |
+| 22 | 20-minute Low-profile battle | No crash, ANR or uncontrolled memory growth | Not tested |
 
-## Performance log template
+## Performance log
 
-| Device | ABI | Profile | Avg FPS menu | Avg FPS 20 units | Avg FPS 50 units | Load time | RAM |
-|---|---|---|---|---|---|---|---|
-| Redmi 9A | armv7 | Low | | | | | |
+| Commit | Workflow run | Device | Android | ABI | Profile | Avg FPS menu | Avg FPS 20 units | Avg FPS 50 units | Load time | Peak RAM | Tester |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Not recorded | Not recorded | Redmi 9A | 10 | armeabi-v7a | Low | Not tested | Not tested | Not tested | Not tested | Not tested | Not recorded |
 
-## Known issues in 0.1.0
+## Known limitations and unverified risks
 
-- Defense Tower does not fire yet.
-- No placement ghost; blocked placements only show a message.
-- Android back button is not yet mapped to pause.
-- No audio assets, so volume sliders have nothing to play.
-- Enemy units are visible everywhere (no fog of war).
-- Unit collision avoidance is basic; large groups can jostle.
+- No placement-preview ghost; blocked placement only displays a message.
+- Defense Tower auto-fire and Android Back pause are implemented in source but remain unverified.
+- No fog of war, audio content, campaign, map selector, save/load match state, replays or production art.
+- Unit collision avoidance is basic; large groups may jostle.
+- Headless smoke tests exercise only startup frames, not full matches.
+- Release signing remains untested.

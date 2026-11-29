@@ -1,85 +1,97 @@
 # Game Design Document - G.I FRONTLINE: GLOBAL DOMINION
 
-## Vision
+## Status and vision
 
-A PC-style base-building RTS for Android phones, playable offline, inspired by the strategic depth of classic combined-arms RTS games. Original factions, names, art and audio. Touch controls that feel like a desktop RTS, not a tap-to-deploy mobile game.
+The target is an offline, PC-style base-building RTS for Android, using original factions, names, art and audio. The current repository is an **unverified source vertical slice**, not the complete game and not yet an accepted playable build. Current numerical designs below describe the code as written; runtime balance has not been measured.
 
-## Core loop
+## Current core loop
 
-1. Harvesters collect **Supply** from finite piles and return it to the Command Center as **Credits**.
-2. Credits buy buildings; buildings consume or produce **Power**. Negative power slows every production queue by 1.8x.
-3. Buildings train units. Units fight. Destroy the enemy Command Center to win; lose yours and the mission fails.
+1. Harvesters collect **Supply** from finite piles and return it to a Command Center as **Credits**.
+2. Credits purchase buildings and units. Completed buildings add or consume **Power**.
+3. Negative power multiplies newly queued production time by 1.8.
+4. Production buildings train units; combat units attack enemy units and buildings.
+5. Destroying the enemy Command Center triggers victory; losing the player Command Center triggers defeat.
 
-## Factions (design targets)
+## Factions: design targets
 
-The vertical slice uses one shared roster. Faction rosters below are the target for Phase 3b.
+The vertical-slice source currently uses one shared roster. These are future faction targets, not implemented factions.
 
 ### Western Alliance
-Expensive, precise, air-dominant. Starting advantage: faster build times. Signature: Stealth Bomber, Drone Recon.
+
+Expensive precision units and a strong air force. Planned signatures: Stealth Bomber and Drone Recon Aircraft.
 
 ### Eastern Empire
-Cheap heavy armour, large armies, strong static defence. Starting advantage: +20% building HP. Signature: Heavy Assault Tank, Nuclear Facility.
+
+Heavy armour, large formations, artillery and static defence. Planned signatures: Heavy Assault Tank and Nuclear Facility.
 
 ### Liberation Front
-Guerrilla warfare, tunnel networks, cheap fast units, no power requirement. Starting advantage: Tunnel Network transport. Signature: Quad Cannon, Chemical Weapons Facility.
 
-Full unit and building lists are in the master brief and will be migrated to data resources under `data/factions/` as they are implemented.
+Cheap mobile units, ambushes and tunnel logistics, with different power rules. Planned signatures: Quad Cannon and Chemical Weapons Facility.
 
-## Units implemented in 0.1.0
+The complete roster in the master brief will be converted into original data resources under `data/factions/` as units are implemented and tested.
 
-| Unit | HP | Speed | Damage | Range | Reload | Cost | Built at |
-|---|---|---|---|---|---|---|---|
+## Units currently coded
+
+| Unit | HP | Speed | Damage | Range | Reload | Cost | Produced at |
+|---|---:|---:|---:|---:|---:|---:|---|
 | Rifleman | 100 | 6.2 | 12 | 8 | 0.75 s | 100 | Barracks |
 | Missile Soldier | 120 | 5.4 | 28 | 12 | 1.8 s | 180 | Barracks |
 | Main Battle Tank | 440 | 4.5 | 48 | 12 | 1.7 s | 600 | War Factory |
 | Harvester | 280 | 4.0 | 0 | 0 | n/a | 700 | War Factory |
 
-## Buildings implemented in 0.1.0
+These use placeholder box meshes and have not completed runtime acceptance testing.
 
-| Building | HP | Power | Cost | Build time | Role |
-|---|---|---|---|---|---|
-| Command Center | 1600 | +20 | start | n/a | Supply drop-off, build radius 34 m |
-| Power Plant | 700 | +60 | 500 | 8 s | Power |
-| Barracks | 800 | -10 | 400 | 7 s | Infantry |
-| War Factory | 1200 | -20 | 1200 | 14 s | Vehicles |
-| Defense Tower | 900 | -15 | 650 | 9 s | Static defence (auto-fire arrives in Phase 3) |
+## Buildings currently coded
 
-## Economy numbers
+| Building | HP | Power | Cost | Build time | Coded role |
+|---|---:|---:|---:|---:|---|
+| Command Center | 1600 | +20 | Start | n/a | Supply drop-off and construction-radius anchor |
+| Power Plant | 700 | +60 | 500 | 8 s | Power generation |
+| Barracks | 800 | -10 | 400 | 7 s | Infantry production |
+| War Factory | 1200 | -20 | 1200 | 14 s | Vehicle production |
+| Defense Tower | 900 | -15 | 650 | 9 s | Powered auto-targeting; 30 damage, 16 range, 1.1 s reload |
+
+## Economy and limits
 
 - Starting credits: 3000 per side.
-- Supply piles: 7 on the map, 5000 each. Harvester cargo 100 per trip, 1.5 s load time.
+- Generated map: seven supply piles with 5000 supply each.
+- Harvester capacity: 100; coded loading delay: 1.5 seconds.
 - Unit cap by quality profile: 28 / 40 / 60 / 80.
+- Values are provisional until measured matches produce balance data.
 
-## Game modes
+## Modes
 
-| Mode | 0.1.0 | Target |
+| Mode | Current source | Target |
 |---|---|---|
-| Skirmish | Playable, 5 difficulties | Faction, map, team, resource and victory options |
-| Campaign | Status panel | 30 missions, 10 per faction, scripted events |
-| Generals Challenge | Status panel | 9 original commanders, boss battles |
-| Custom Battle | Folded into Skirmish | Full rule editor |
-| Map Editor | Status panel | Terrain, objects, start positions, save/load |
-| Replays | Status panel | Deterministic command replay |
+| Skirmish | One generated battlefield, one shared roster, five AI timing levels | Faction, map, teams, resources and victory options |
+| Campaign | Status panel only | 30 distinct missions, 10 per faction |
+| Generals Challenge | Status panel only | Original commanders and boss battles |
+| Custom Battle | Not separate | Full rule editor |
+| Map Editor | Status panel only | Terrain, objects, resources, starts and custom-map save/load |
+| Replays | Status panel only | Deterministic command recording and playback |
 
-## Controls
+## Controls currently coded
 
-| Gesture | Action |
+| Gesture | Intended action |
 |---|---|
-| Tap unit | Select |
-| Drag | Box select |
-| Tap ground | Move selected |
+| Tap player unit/building | Select |
+| Drag | Box-select player units |
+| Tap ground with units selected | Formation move |
 | Tap enemy | Attack |
-| Long press ground | Attack-move |
+| Long-press ground | Attack-move |
 | Two-finger drag | Pan camera |
 | Pinch | Zoom |
 | Two-finger twist | Rotate |
-| Tap minimap | Jump camera |
-| ALL button | Select all combat units |
+| Tap minimap | Move camera target |
+| ALL button | Select all player combat units |
+| Android Back in battle | Toggle pause |
 
-## AI design
+All touch behaviour requires physical-device verification.
 
-The AI shares the player's economy rules. Difficulty changes think interval (5.5 s Easy to 1.0 s Insane) and production time multiplier (1.35x Easy to 0.58x Insane). Build order: Power when power < 10, then War Factory, then two Defense Towers. Unit choice: tanks when outnumbered or on Hard+, otherwise Missile Soldiers.
+## AI currently coded
+
+The AI uses the same credit, power and unit-cap queries as the player-facing systems. Difficulty changes think intervals from 5.5 seconds on Easy to 1.0 second on Insane and changes production-time multipliers. Its current build logic adds power when low, then a War Factory, then up to two Defense Towers. This is a small vertical-slice opponent, not the final adaptive RTS AI.
 
 ## Visual direction
 
-Dark olive and gunmetal palette, gold accents (#d9b45b), teal HUD glass. Placeholder geometry is colour-coded: blue-grey player, red-brown enemy, gold harvesters and supply.
+Dark olive and gunmetal with gold accents and teal HUD glass. Current colour-coded boxes are placeholders only: blue-grey for player forces, red-brown for enemies and gold for harvesters and supply.
