@@ -1,0 +1,285 @@
+[gd_scene load_steps=13 format=3]
+
+[ext_resource type="Script" path="res://scripts/world/battlefield.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/world/grid_pathfinder.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/world/rts_camera.gd" id="3"]
+[ext_resource type="Script" path="res://scripts/ai/rts_ai.gd" id="4"]
+[ext_resource type="Script" path="res://scripts/ui/selection_box.gd" id="5"]
+[ext_resource type="Script" path="res://scripts/ui/minimap.gd" id="6"]
+
+[sub_resource type="PlaneMesh" id="terrain_mesh"]
+size = Vector2(160, 160)
+subdivide_width = 8
+subdivide_depth = 8
+
+[sub_resource type="StandardMaterial3D" id="terrain_mat"]
+albedo_color = Color(0.25, 0.29, 0.21, 1)
+roughness = 0.95
+
+[sub_resource type="BoxShape3D" id="terrain_shape"]
+size = Vector3(160, 0.2, 160)
+
+[sub_resource type="Environment" id="environment"]
+background_mode = 1
+background_color = Color(0.12, 0.16, 0.17, 1)
+ambient_light_source = 3
+ambient_light_color = Color(0.55, 0.62, 0.58, 1)
+ambient_light_energy = 0.55
+
+[sub_resource type="StyleBoxFlat" id="hud_panel"]
+bg_color = Color(0.015, 0.055, 0.06, 0.94)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.36, 0.52, 0.42, 0.9)
+corner_radius_top_left = 7
+corner_radius_top_right = 7
+corner_radius_bottom_right = 7
+corner_radius_bottom_left = 7
+content_margin_left = 12.0
+content_margin_top = 6.0
+content_margin_right = 12.0
+content_margin_bottom = 6.0
+
+[sub_resource type="StyleBoxFlat" id="result_panel"]
+bg_color = Color(0.01, 0.025, 0.03, 0.98)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.8, 0.68, 0.33, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+content_margin_left = 24.0
+content_margin_top = 24.0
+content_margin_right = 24.0
+content_margin_bottom = 24.0
+
+[node name="Battlefield" type="Node3D"]
+script = ExtResource("1")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("environment")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.882948, -0.269346, 0.384478, 0, 0.819152, 0.573576, -0.469372, -0.506443, 0.723271, 0, 30, 0)
+light_color = Color(1, 0.9, 0.72, 1)
+light_energy = 1.15
+shadow_enabled = false
+
+[node name="Terrain" type="StaticBody3D" parent="."]
+collision_layer = 1
+collision_mask = 0
+
+[node name="Mesh" type="MeshInstance3D" parent="Terrain"]
+mesh = SubResource("terrain_mesh")
+surface_material_override/0 = SubResource("terrain_mat")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Terrain"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.1, 0)
+shape = SubResource("terrain_shape")
+
+[node name="GridPathfinder" type="Node" parent="."]
+script = ExtResource("2")
+
+[node name="CameraRig" type="Node3D" parent="."]
+transform = Transform3D(0.707107, 0, 0.707107, 0, 1, 0, -0.707107, 0, 0.707107, -48, 0, -46)
+script = ExtResource("3")
+
+[node name="Camera3D" type="Camera3D" parent="CameraRig"]
+transform = Transform3D(1, 0, 0, 0, 0.707107, 0.707107, 0, -0.707107, 0.707107, 0, 26, 32)
+current = true
+fov = 48.0
+
+[node name="Entities" type="Node3D" parent="."]
+
+[node name="AIController" type="Node" parent="."]
+script = ExtResource("4")
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="TopBar" type="PanelContainer" parent="HUD"]
+offset_left = 12.0
+offset_top = 10.0
+offset_right = 1268.0
+offset_bottom = 62.0
+theme_override_styles/panel = SubResource("hud_panel")
+
+[node name="HBox" type="HBoxContainer" parent="HUD/TopBar"]
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="Credits" type="Label" parent="HUD/TopBar/HBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "CREDITS 3000"
+
+[node name="Power" type="Label" parent="HUD/TopBar/HBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "POWER +80"
+
+[node name="Objective" type="Label" parent="HUD/TopBar/HBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 18
+text = "OBJECTIVE"
+horizontal_alignment = 1
+
+[node name="Timer" type="Label" parent="HUD/TopBar/HBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "00:00"
+
+[node name="Pause" type="Button" parent="HUD/TopBar/HBox"]
+custom_minimum_size = Vector2(82, 40)
+layout_mode = 2
+text = "PAUSE"
+
+[node name="Minimap" type="Control" parent="HUD"]
+offset_left = 14.0
+offset_top = 72.0
+offset_right = 234.0
+offset_bottom = 292.0
+mouse_filter = 0
+script = ExtResource("6")
+
+[node name="CameraButtons" type="HBoxContainer" parent="HUD"]
+offset_left = 14.0
+offset_top = 300.0
+offset_right = 234.0
+offset_bottom = 348.0
+
+[node name="RotateLeft" type="Button" parent="HUD/CameraButtons"]
+custom_minimum_size = Vector2(70, 48)
+layout_mode = 2
+text = "<"
+
+[node name="SelectAll" type="Button" parent="HUD/CameraButtons"]
+custom_minimum_size = Vector2(80, 48)
+layout_mode = 2
+text = "ALL"
+
+[node name="RotateRight" type="Button" parent="HUD/CameraButtons"]
+custom_minimum_size = Vector2(70, 48)
+layout_mode = 2
+text = ">"
+
+[node name="CommandPanel" type="PanelContainer" parent="HUD"]
+offset_left = 870.0
+offset_top = 72.0
+offset_right = 1268.0
+offset_bottom = 708.0
+theme_override_styles/panel = SubResource("hud_panel")
+
+[node name="VBox" type="VBoxContainer" parent="HUD/CommandPanel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="SelectionInfo" type="Label" parent="HUD/CommandPanel/VBox"]
+custom_minimum_size = Vector2(360, 95)
+layout_mode = 2
+autowrap_mode = 2
+text = "Select a unit"
+vertical_alignment = 1
+
+[node name="ProductionTitle" type="Label" parent="HUD/CommandPanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.84, 0.72, 0.38, 1)
+text = "COMMAND / PRODUCTION"
+
+[node name="Production" type="VBoxContainer" parent="HUD/CommandPanel/VBox"]
+layout_mode = 2
+
+[node name="BuildTitle" type="Label" parent="HUD/CommandPanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.84, 0.72, 0.38, 1)
+text = "CONSTRUCTION"
+
+[node name="Build" type="VBoxContainer" parent="HUD/CommandPanel/VBox"]
+layout_mode = 2
+
+[node name="Notification" type="Label" parent="HUD"]
+offset_left = 250.0
+offset_top = 76.0
+offset_right = 850.0
+offset_bottom = 132.0
+theme_override_colors/font_color = Color(1, 0.91, 0.62, 1)
+theme_override_font_sizes/font_size = 19
+text = "Notification"
+horizontal_alignment = 1
+autowrap_mode = 2
+mouse_filter = 2
+
+[node name="SelectionBox" type="Control" parent="HUD"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("5")
+
+[node name="ResultPanel" type="PanelContainer" parent="HUD"]
+offset_left = 390.0
+offset_top = 130.0
+offset_right = 890.0
+offset_bottom = 590.0
+theme_override_styles/panel = SubResource("result_panel")
+
+[node name="VBox" type="VBoxContainer" parent="HUD/ResultPanel"]
+layout_mode = 2
+theme_override_constants/separation = 22
+alignment = 1
+
+[node name="Result" type="Label" parent="HUD/ResultPanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "MISSION ACCOMPLISHED"
+horizontal_alignment = 1
+
+[node name="Menu" type="Button" parent="HUD/ResultPanel/VBox"]
+custom_minimum_size = Vector2(0, 58)
+layout_mode = 2
+text = "RETURN TO COMMAND"
+
+[node name="PausePanel" type="PanelContainer" parent="HUD"]
+process_mode = 3
+offset_left = 440.0
+offset_top = 210.0
+offset_right = 840.0
+offset_bottom = 510.0
+theme_override_styles/panel = SubResource("result_panel")
+
+[node name="VBox" type="VBoxContainer" parent="HUD/PausePanel"]
+layout_mode = 2
+theme_override_constants/separation = 24
+alignment = 1
+
+[node name="Title" type="Label" parent="HUD/PausePanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 32
+text = "BATTLE PAUSED"
+horizontal_alignment = 1
+
+[node name="Resume" type="Button" parent="HUD/PausePanel/VBox"]
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+text = "RESUME"
+
+[node name="Quit" type="Button" parent="HUD/PausePanel/VBox"]
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+text = "QUIT TO MENU"
+
+[connection signal="pressed" from="HUD/TopBar/HBox/Pause" to="." method="_on_pause_pressed"]
+[connection signal="pressed" from="HUD/CameraButtons/RotateLeft" to="." method="_on_rotate_left_pressed"]
+[connection signal="pressed" from="HUD/CameraButtons/SelectAll" to="." method="_on_select_all_pressed"]
+[connection signal="pressed" from="HUD/CameraButtons/RotateRight" to="." method="_on_rotate_right_pressed"]
+[connection signal="pressed" from="HUD/ResultPanel/VBox/Menu" to="." method="_on_quit_pressed"]
+[connection signal="pressed" from="HUD/PausePanel/VBox/Resume" to="." method="_on_resume_pressed"]
+[connection signal="pressed" from="HUD/PausePanel/VBox/Quit" to="." method="_on_quit_pressed"]
